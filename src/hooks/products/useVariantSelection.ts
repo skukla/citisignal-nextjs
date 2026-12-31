@@ -1,0 +1,82 @@
+import { useState, useCallback } from 'react';
+import type { ProductDetail } from '@/types/commerce';
+
+type ProductVariant = NonNullable<ProductDetail['variants']>[0];
+
+interface UseVariantSelectionProps {
+  product: ProductDetail | null;
+  onVariantChange?: (variant: ProductVariant | null) => void;
+}
+
+interface UseVariantSelectionReturn {
+  selectedOptions: Record<string, string>;
+  allAttributesSelected: boolean;
+  currentVariant: ProductVariant | null;
+  handleSelectionChange: (options: Record<string, string>, allSelected: boolean) => void;
+  resetSelections: () => void;
+}
+
+export function useVariantSelection({
+  product,
+  onVariantChange,
+}: UseVariantSelectionProps): UseVariantSelectionReturn {
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
+  const [allAttributesSelected, setAllAttributesSelected] = useState(false);
+
+  const findMatchingVariant = useCallback(
+    (options: Record<string, string>, requireCompleteSelection = false) => {
+      if (!product?.variants || Object.keys(options).length === 0) {
+        return null;
+      }
+
+      if (requireCompleteSelection && product.configurable_options) {
+        const allRequiredSelected = product.configurable_options.every(
+          (option) => options[option.attribute_code]
+        );
+        if (!allRequiredSelected) {
+          return null;
+        }
+      }
+
+      const exactMatch = product.variants.find((variant) => {
+        return Object.entries(options).every(([attributeCode, selectedValue]) => {
+          return variant.attributes[attributeCode] === selectedValue;
+        });
+      });
+
+      return exactMatch || null;
+    },
+    [product?.variants, product?.configurable_options]
+  );
+
+  const handleSelectionChange = useCallback(
+    (options: Record<string, string>, allSelected: boolean) => {
+      setSelectedOptions(options);
+      setAllAttributesSelected(allSelected);
+
+      const matchingVariant = findMatchingVariant(options, true) || null;
+      if (onVariantChange) {
+        onVariantChange(matchingVariant);
+      }
+    },
+    [findMatchingVariant, onVariantChange]
+  );
+
+  const resetSelections = useCallback(() => {
+    setSelectedOptions({});
+    setAllAttributesSelected(false);
+    if (onVariantChange) {
+      onVariantChange(null);
+    }
+  }, [onVariantChange]);
+
+  const currentVariant = findMatchingVariant(selectedOptions, true) || null;
+
+  return {
+    selectedOptions,
+    allAttributesSelected,
+    currentVariant,
+    handleSelectionChange,
+    resetSelections,
+  };
+}

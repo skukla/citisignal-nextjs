@@ -1,0 +1,65 @@
+import { useState } from 'react';
+import { useProductDetail } from '../providers/ProductDetailContext';
+import { useProductImage } from '@/hooks/products/useProductImage';
+import { ErrorState } from '@/components/ui/ErrorState';
+import Image from 'next/image';
+import type { ProductDetailGalleryProps } from '../types';
+
+export function ProductDetailGallery({ className, selectedVariant }: ProductDetailGalleryProps) {
+  const { product, loading, error } = useProductDetail();
+  const displayImage = useProductImage({ product, selectedVariant });
+  const [imageLoading, setImageLoading] = useState(false);
+
+  if (loading || imageLoading) {
+    return (
+      <div className={`lg:col-span-1 ${className || ''}`.trim()}>
+        <div className="space-y-4">
+          <div className="aspect-square overflow-hidden rounded-lg bg-gray-100 animate-pulse">
+            <div className="h-full w-full bg-gray-200"></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className={`lg:col-span-1 ${className || ''}`.trim()}>
+        <ErrorState message="Failed to load product images. Please try refreshing the page." />
+      </div>
+    );
+  }
+
+  if (!product) {
+    return null;
+  }
+
+  return (
+    <div
+      data-inspector-component="ProductDetailGallery"
+      className={`lg:col-span-1 ${className || ''}`.trim()}
+    >
+      <div className="space-y-4">
+        <div className="aspect-square overflow-hidden rounded-lg bg-gray-100">
+          {displayImage ? (
+            <Image
+              src={displayImage.url}
+              alt={displayImage.altText || product.name}
+              width={600}
+              height={600}
+              className="h-full w-full object-cover object-center"
+              priority
+              onLoadStart={() => setImageLoading(true)}
+              onLoad={() => setImageLoading(false)}
+              onError={() => setImageLoading(false)}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-gray-400">
+              <span>No image available</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
